@@ -482,7 +482,8 @@ module Procodile
     # anything is wrong. Name the command that actually tops it up.
     def report_processes_below_quantity
       status = ControlClient.run(@config.sock_path, 'status')
-      below = processes_below_quantity(status['messages'], process_names_from_cli_option)
+      configured = (status['processes'] || []).map { |process| process['name'] }
+      below = processes_below_quantity(status['messages'], process_names_from_cli_option, configured)
       return if below.empty?
 
       verb = below.size == 1 ? 'is' : 'are'
@@ -496,13 +497,14 @@ module Procodile
 
     # Names of process types that the supervisor reports as below their configured
     # quantity (incorrect_quantity also covers surplus instances, which are excluded),
-    # optionally narrowed to the types the user asked to start. A trailing instance
-    # number ("worker.1") is dropped, as in Supervisor#process_names_to_instances,
-    # so dotted type names ("worker.mail") still match exactly.
-    def processes_below_quantity(messages, requested = nil)
+    # optionally narrowed to the types the user asked to start. A requested name
+    # that is a configured type matches exactly (Supervisor#start_processes only
+    # matches type names); otherwise a trailing instance number ("worker.1") is
+    # dropped so it matches its type. Dotted type names ("worker.mail") stay intact.
+    def processes_below_quantity(messages, requested = nil, configured = [])
       below = messages.select { |m| m['type'] == 'incorrect_quantity' && m['current'].to_i < m['desired'].to_i }.map { |m| m['process'] }
       return below if requested.nil?
-      below & requested.map { |name| name.sub(/\.\d+\z/, '') }
+      below & requested.map { |name| configured.include?(name) ? name : name.sub(/\.\d+\z/, '') }
     end
 
     def process_names_from_cli_option

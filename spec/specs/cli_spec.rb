@@ -54,6 +54,13 @@ describe Procodile::CLI do
       expect(cli.send(:processes_below_quantity, [mail_below], ['worker.mail.2'])).to eq(['worker.mail'])
     end
 
+    it "prefers an exactly configured type over stripping an instance suffix" do
+      worker2_below = {'type' => 'incorrect_quantity', 'process' => 'worker.2', 'current' => 1, 'desired' => 2}
+      configured = ['worker', 'worker.2']
+      expect(cli.send(:processes_below_quantity, [worker_below, worker2_below], ['worker.2'], configured)).to eq(['worker.2'])
+      expect(cli.send(:processes_below_quantity, [worker_below], ['worker.2'], configured)).to be_empty
+    end
+
     it "returns nothing when there are no messages" do
       expect(cli.send(:processes_below_quantity, [], nil)).to be_empty
     end
