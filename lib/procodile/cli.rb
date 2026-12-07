@@ -488,16 +488,17 @@ module Procodile
       verb = below.size == 1 ? 'is' : 'are'
       puts "#{below.join(', ')} #{verb} running below the configured quantity."
       puts "Run `procodile check_concurrency` to start the missing process(es)."
-    rescue Procodile::Error
-      # This is advisory output only -- never turn a successful no-op into a failure.
+    rescue Procodile::Error, SystemCallError
+      # This is advisory output only -- never turn a successful no-op into a failure,
+      # even if the supervisor went away between the two socket connections.
       nil
     end
 
     # Names of process types that the supervisor reports as below their configured
-    # quantity, optionally narrowed to the types the user asked to start. Instance
+    # quantity (incorrect_quantity also covers surplus instances, which are excluded), optionally narrowed to the types the user asked to start. Instance
     # suffixes ("worker.1") are reduced to the type name.
     def processes_below_quantity(messages, requested = nil)
-      below = messages.select { |m| m['type'] == 'incorrect_quantity' }.map { |m| m['process'] }
+      below = messages.select { |m| m['type'] == 'incorrect_quantity' && m['current'].to_i < m['desired'].to_i }.map { |m| m['process'] }
       return below if requested.nil?
       below & requested.map { |name| name.split('.', 2).first }
     end

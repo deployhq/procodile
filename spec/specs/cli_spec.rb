@@ -42,8 +42,22 @@ describe Procodile::CLI do
       expect(result).to be_empty
     end
 
+    it "ignores processes running more instances than configured" do
+      above = {'type' => 'incorrect_quantity', 'process' => 'web', 'current' => 3, 'desired' => 2}
+      result = cli.send(:processes_below_quantity, [worker_below, above], nil)
+      expect(result).to eq(['worker'])
+    end
+
     it "returns nothing when there are no messages" do
       expect(cli.send(:processes_below_quantity, [], nil)).to be_empty
+    end
+  end
+
+  describe "#report_processes_below_quantity" do
+    it "stays silent when the supervisor socket is gone" do
+      cli.config = double('config', :sock_path => '/nonexistent/supervisor.sock')
+      allow(Procodile::ControlClient).to receive(:run).and_raise(Errno::ENOENT)
+      expect { cli.send(:report_processes_below_quantity) }.not_to raise_error
     end
   end
 end
