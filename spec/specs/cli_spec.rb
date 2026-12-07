@@ -48,6 +48,12 @@ describe Procodile::CLI do
       expect(result).to eq(['worker'])
     end
 
+    it "keeps dotted process type names intact" do
+      mail_below = {'type' => 'incorrect_quantity', 'process' => 'worker.mail', 'current' => 1, 'desired' => 2}
+      expect(cli.send(:processes_below_quantity, [worker_below, mail_below], ['worker.mail'])).to eq(['worker.mail'])
+      expect(cli.send(:processes_below_quantity, [mail_below], ['worker.mail.2'])).to eq(['worker.mail'])
+    end
+
     it "returns nothing when there are no messages" do
       expect(cli.send(:processes_below_quantity, [], nil)).to be_empty
     end
@@ -58,6 +64,12 @@ describe Procodile::CLI do
       cli.config = double('config', :sock_path => '/nonexistent/supervisor.sock')
       allow(Procodile::ControlClient).to receive(:run).and_raise(Errno::ENOENT)
       expect { cli.send(:report_processes_below_quantity) }.not_to raise_error
+    end
+
+    it "stays silent when the status response is truncated" do
+      cli.config = double('config', :sock_path => '/nonexistent/supervisor.sock')
+      allow(Procodile::ControlClient).to receive(:run).and_raise(JSON::ParserError)
+      expect { cli.send(:report_processes_below_quantity) }.not_to output.to_stdout
     end
   end
 end
