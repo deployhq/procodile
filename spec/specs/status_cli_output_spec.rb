@@ -28,7 +28,28 @@ describe Procodile::StatusCLIOutput do
     end
 
     it "suggests check_concurrency as the remedy" do
-      expect { cli.print_header }.to output(/procodile check_concurrency/).to_stdout
+      expect { cli.print_header }.to output(/procodile check_concurrency` to start the missing process/).to_stdout
+    end
+  end
+
+  context "when a process is above its configured quantity" do
+    let(:surplus) do
+      {'type' => 'incorrect_quantity', 'process' => 'web', 'current' => 3, 'desired' => 2}
+    end
+
+    it "suggests check_concurrency to stop the extra instances" do
+      cli = described_class.new(status_with([surplus]))
+      expect { cli.print_header }.to output(/procodile check_concurrency` to stop the extra process/).to_stdout
+    end
+
+    it "does not claim processes are missing" do
+      cli = described_class.new(status_with([surplus]))
+      expect { cli.print_header }.to_not output(/missing/).to_stdout
+    end
+
+    it "describes both effects when another process is below quantity" do
+      cli = described_class.new(status_with([incorrect_quantity, surplus]))
+      expect { cli.print_header }.to output(/start the missing and stop the extra process/).to_stdout
     end
   end
 
