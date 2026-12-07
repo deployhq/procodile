@@ -143,6 +143,7 @@ module Procodile
         instances = ControlClient.run(@config.sock_path, 'start_processes', :processes => process_names_from_cli_option, :tag => @options[:tag], :port_allocations => @options[:port_allocations])
         if instances.empty?
           puts "No processes to start."
+          report_processes_below_quantity
         else
           instances.each do |instance|
             puts "Started".color(32) + " #{instance['description']} (PID: #{instance['pid']})"
@@ -473,6 +474,37 @@ module Procodile
       ::Process.getpgid(pid) ? true : false
     rescue Errno::ESRCH
       false
+    end
+
+    # `start` only starts process types with no running instances at all (see
+    # Supervisor#start_processes), so a type running below its configured quantity is
+    # skipped and the user is told "No processes to start." with no indication that
+    # anything is wrong. Name the command that actually tops it up.
+    def report_processes_below_quantity
+      status = ControlClient.run(@config.sock_path, 'status')
+      configured = (status['processes'] || []).map { |process| process['name'] }
+      below = processes_below_quantity(status['messages'], process_names_from_cli_option, configured)
+      return if below.empty?
+
+      verb = below.size == 1 ? 'is' : 'are'
+      puts "#{below.join(', ')} #{verb} running below the configured quantity."
+      puts "Run `procodile check_concurrency` to start the missing process(es)."
+    rescue Procodile::Error, SystemCallError, JSON::ParserError
+      # This is advisory output only -- never turn a successful no-op into a failure,
+      # even if the supervisor went away between (or during) the two socket calls.
+      nil
+    end
+
+    # Names of process types that the supervisor reports as below their configured
+    # quantity (incorrect_quantity also covers surplus instances, which are excluded),
+    # optionally narrowed to the types the user asked to start. A requested name
+    # that is a configured type matches exactly (Supervisor#start_processes only
+    # matches type names); otherwise a trailing instance number ("worker.1") is
+    # dropped so it matches its type. Dotted type names ("worker.mail") stay intact.
+    def processes_below_quantity(messages, requested = nil, configured = [])
+      below = messages.select { |m| m['type'] == 'incorrect_quantity' && m['current'].to_i < m['desired'].to_i }.map { |m| m['process'] }
+      return below if requested.nil?
+      below & requested.map { |name| configured.include?(name) ? name : name.sub(/\.\d+\z/, '') }
     end
 
     def process_names_from_cli_option
