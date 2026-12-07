@@ -10,6 +10,12 @@ jobs:
   # from Conventional Commit messages. Merging that PR is what cuts a release.
   release-please:
     runs-on: ubuntu-latest
+    # Don't rely on the repository's default GITHUB_TOKEN permissions: release-please
+    # must push its release branch, open/update the release PR, and create the tag
+    # and GitHub release.
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release-please.outputs.release_created }}
       version: ${{ steps.release-please.outputs.version }}
@@ -21,6 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release-please]
     if: ${{ needs.release-please.outputs.release_created }}
+    # Publishing authenticates with RUBYGEMS_API_KEY, so the token only needs to
+    # read the repository.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
