@@ -36,6 +36,9 @@ module Procodile
         for message in @status['messages']
           puts "\e[31m * #{Message.parse(message)}\e[0m"
         end
+        if (remedy = check_concurrency_remedy)
+          puts "\e[33m   Run `procodile check_concurrency` to #{remedy}.\e[0m"
+        end
       end
     end
 
@@ -80,5 +83,21 @@ module Procodile
       end
     end
 
+    private
+
+    # incorrect_quantity covers both shortfalls and surplus instances;
+    # check_concurrency fixes either, so describe what it will actually do.
+    def check_concurrency_remedy
+      quantities = @status['messages'].select { |message| message['type'] == 'incorrect_quantity' }
+      below = quantities.any? { |message| message['current'].to_i < message['desired'].to_i }
+      above = quantities.any? { |message| message['current'].to_i > message['desired'].to_i }
+      if below && above
+        'start the missing and stop the extra process(es)'
+      elsif below
+        'start the missing process(es)'
+      elsif above
+        'stop the extra process(es)'
+      end
+    end
   end
 end
