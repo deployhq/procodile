@@ -168,7 +168,7 @@ module Procodile
         @tag = @supervisor.tag.dup if @supervisor.tag
         Dir.chdir(@process.config.root)
         @spawned_environment_variables = environment_variables
-        @spawned_command = @process.command
+        @spawned_command = @process.command.dup
         Rbenv.without do
           @pid = ::Process.spawn(@spawned_environment_variables, @spawned_command, :out => log_destination, :err => log_destination, :pgroup => true)
         end
